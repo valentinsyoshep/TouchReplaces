@@ -1,0 +1,32 @@
+name: Build TouchReplaces
+on: [push, workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Ekstrak zip jika belum diekstrak
+        run: |
+          if [ ! -f pom.xml ] && [ ! -f TouchReplaces/pom.xml ]; then
+            unzip -o "$(ls -t *.zip | head -n 1)"
+          fi
+      - name: Build
+        run: |
+          if [ ! -f pom.xml ]; then cd TouchReplaces; fi
+          mvn -B package
+          mkdir -p "$GITHUB_WORKSPACE/hasil"
+          cp target/TouchReplaces-*.jar "$GITHUB_WORKSPACE/hasil/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TouchReplaces
+          path: hasil/*.jar
+      - name: Taruh jar di halaman Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "build-$GITHUB_RUN_NUMBER" hasil/*.jar --title "TouchReplaces build $GITHUB_RUN_NUMBER" --notes "Build otomatis" --target "$GITHUB_SHA"
